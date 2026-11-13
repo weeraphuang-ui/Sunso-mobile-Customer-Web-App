@@ -23,6 +23,7 @@ label{display:block;font-size:13px;color:var(--tx2);margin:12px 0 4px}
 input{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font-size:16px}
 input:focus{outline:2px solid var(--ac2);border-color:transparent}
 button{font:inherit;cursor:pointer}
+.paybar{position:fixed;left:0;right:0;bottom:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg,#f3f6f6) 35%);z-index:20}.paybar .btn{margin:0 auto;max-width:480px;display:block;box-shadow:0 6px 18px rgba(15,118,110,.35)}
 .btn{width:100%;margin-top:16px;padding:14px;border:0;border-radius:12px;background:var(--ac);color:#fff;font-weight:600;font-size:16px}
 .btn[disabled]{opacity:.55}
 .btn.ghost{background:transparent;color:var(--ac);border:1px solid var(--bd)}
@@ -81,6 +82,7 @@ button{font:inherit;cursor:pointer}
   </div>
 
   <!-- ข้อมูลสัญญา -->
+  <div class="paybar hide" id="paybar"><button class="btn" id="btn-pay2">💳 ชำระงวดนี้ผ่าน QR</button></div>
   <div id="v-main" class="hide">
     <div class="card hero">
       <div class="row"><div><div class="muted">สวัสดี</div><b id="h-name" style="font-size:17px"></b></div><div style="text-align:right"><div class="muted">สัญญา</div><b id="h-id"></b></div></div>
@@ -227,7 +229,7 @@ function openPay(){
   PAY_AMT = first; $('pay-amt').value = first || ''; $('slip-msg').className = 'hide'; $('btn-slip').classList.remove('hide');
   $('sheet').classList.remove('hide'); drawQr();
 }
-$('btn-pay').onclick = openPay;
+$('btn-pay').onclick = openPay; $('btn-pay2').onclick = openPay;
 $('sh-close').onclick = () => $('sheet').classList.add('hide');
 $('pay-amt').oninput = () => { PAY_AMT = Math.round((parseFloat($('pay-amt').value)||0)*100)/100; $('pay-chips').querySelectorAll('.chip').forEach(x => x.classList.remove('on')); drawQr(); };
 $('btn-saveqr').onclick = () => { const cv = $('qr-cv'); if (!cv) return; const a = document.createElement('a'); a.download = 'qr-' + DATA.contract.contractId + '-' + PAY_AMT + '.png'; a.href = cv.toDataURL('image/png'); a.click(); };
@@ -278,7 +280,7 @@ async function load(){
   try { DATA = await call({ action:'portalData', token: tok }); render(); show(true); }
   catch(e){ store.del('ptok'); show(false); showErr(e.message); }
 }
-function show(main){ $('v-login').classList.toggle('hide', main); $('v-main').classList.toggle('hide', !main); }
+function show(main){ if(!main) $('paybar').classList.add('hide'); $('v-login').classList.toggle('hide', main); $('v-main').classList.toggle('hide', !main); }
 function stTag(s){
   s = String(s||'');
   if (/ชำระแล้ว|ปิด/.test(s)) return ['t-ok','ชำระแล้ว'];
@@ -316,6 +318,9 @@ function render(){
     : '<div class="muted">ยังไม่มีประวัติการชำระ</div>';
   const canPay = !!(DATA.pay && DATA.pay.promptpayId);
   $('btn-pay').classList.toggle('hide', !canPay); $('pay-off').classList.toggle('hide', canPay);
+  // แถบปุ่มชำระลอยด้านล่าง: เห็นได้ทุกจุดของหน้า (ลูกค้าไม่ต้องเลื่อนขึ้นไปหา)
+  $('paybar').classList.toggle('hide', !(canPay && !$('c-next').classList.contains('hide') && $('n-done').classList.contains('hide')));
+  document.body.style.paddingBottom = $('paybar').classList.contains('hide') ? '' : '84px';
   const subs = DATA.submissions || [];
   $('c-subs').classList.toggle('hide', !subs.length);
   $('subs').innerHTML = subs.map(x => `<div class="item"><div class="no">🧾</div><div class="grow"><b>${esc(x.time)}</b><div class="muted">${esc(x.ref)}</div></div><div><div class="amt">${fmt(x.amount)}</div><span class="tag ${/ยืนยัน/.test(x.status)?'t-ok':(/ปฏิเสธ/.test(x.status)?'t-late':'t-next')}">${esc(x.status)}</span></div></div>${/ปฏิเสธ/.test(x.status)?`<div class="pay" style="background:var(--rdbg);color:var(--rd);margin:0 0 8px">ร้านไม่รับสลิปนี้${x.reason?': '+esc(x.reason):''} — กรุณาแนบสลิปที่ถูกต้องอีกครั้ง หรือโทรติดต่อร้าน</div>`:''}`).join('');
